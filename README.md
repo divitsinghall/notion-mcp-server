@@ -1,0 +1,142 @@
+# notion-mcp-server
+
+A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that exposes your Notion workspace to any MCP-compatible AI client (Claude Desktop, Cursor, etc.). Built with TypeScript, the official `@notionhq/client` v5 SDK, and `@modelcontextprotocol/sdk`.
+
+---
+
+## Tools exposed
+
+| Tool name | Description | Parameters |
+|---|---|---|
+| `search_notion` | Search all pages in the workspace by keyword | `query: string` |
+| `get_page_content` | Retrieve the full plain-text content of a page (recursive) | `page_id: string` |
+| `create_page` | Create a new page under a parent page | `parent_id: string`, `title: string`, `content: string` |
+| `query_database` | Query a Notion database with an optional filter | `database_id: string`, `filter?: object` |
+
+`get_page_content` walks the entire block tree depth-first and renders headings, paragraphs, lists, to-dos, toggles, quotes, callouts, code blocks, and dividers as plain text.
+
+---
+
+## Project structure
+
+```
+src/
+  index.ts    — MCP server entry point (McpServer + StdioServerTransport)
+  tools.ts    — Tool definitions and Zod schemas, registered on the server
+  notion.ts   — Notion client wrapper (all API calls live here)
+```
+
+---
+
+## Prerequisites
+
+- Node.js 18+
+- A Notion integration token — create one at [notion.so/my-integrations](https://www.notion.so/my-integrations)
+- The pages / databases you want to access must have the integration **shared** with them inside Notion
+
+---
+
+## Setup
+
+**1. Clone and install**
+
+```bash
+git clone https://github.com/divitsinghall/notion-mcp-server.git
+cd notion-mcp-server
+npm install
+```
+
+**2. Set your API key**
+
+Create a `.env` file in the project root:
+
+```
+NOTION_API_KEY=your_notion_integration_token_here
+```
+
+**3. Build**
+
+```bash
+npm run build
+```
+
+This compiles TypeScript to `dist/` via `tsc`.
+
+---
+
+## Running
+
+**Development** (runs directly with `tsx`, no build step needed):
+
+```bash
+npm run dev
+```
+
+**Production** (runs the compiled output):
+
+```bash
+npm start
+```
+
+The server communicates over **stdio** — stdout is reserved for the MCP protocol, diagnostics are printed to stderr.
+
+---
+
+## Connecting to an MCP client
+
+### Claude Desktop
+
+Add the following to your `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "notion": {
+      "command": "node",
+      "args": ["/absolute/path/to/notion-mcp-server/dist/index.js"],
+      "env": {
+        "NOTION_API_KEY": "your_notion_integration_token_here"
+      }
+    }
+  }
+}
+```
+
+### Cursor
+
+Add to `.cursor/mcp.json` in your project (or the global Cursor settings):
+
+```json
+{
+  "mcpServers": {
+    "notion": {
+      "command": "node",
+      "args": ["/absolute/path/to/notion-mcp-server/dist/index.js"],
+      "env": {
+        "NOTION_API_KEY": "your_notion_integration_token_here"
+      }
+    }
+  }
+}
+```
+
+---
+
+## Key dependencies
+
+| Package | Version | Purpose |
+|---|---|---|
+| `@notionhq/client` | ^5.17.0 | Official Notion SDK |
+| `@modelcontextprotocol/sdk` | ^1.29.0 | MCP server framework |
+| `zod` | ^3.25.76 | Tool parameter validation / schemas |
+| `@anthropic-ai/sdk` | ^0.84.0 | Anthropic client (available for future use) |
+| `typescript` | ^5.9.3 | Build toolchain |
+| `tsx` | ^4.21.0 | Dev-time TypeScript execution |
+
+---
+
+## Notes
+
+- **SDK v5 database queries** — `@notionhq/client` v5 renamed "databases" to "data sources" internally. `queryDatabase` maps your `database_id` argument to `data_source_id` and calls `notion.dataSources.query` accordingly.
+- **Pagination** — all list endpoints use `collectPaginatedAPI` from the SDK, so results are never truncated at a single page boundary.
+- **`.env` is git-ignored** — your integration token will never be committed.

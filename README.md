@@ -129,7 +129,6 @@ Add to `.cursor/mcp.json` in your project (or the global Cursor settings):
 | `@notionhq/client` | ^5.17.0 | Official Notion SDK |
 | `@modelcontextprotocol/sdk` | ^1.29.0 | MCP server framework |
 | `zod` | ^3.25.76 | Tool parameter validation / schemas |
-| `@anthropic-ai/sdk` | ^0.84.0 | Anthropic client (available for future use) |
 | `typescript` | ^5.9.3 | Build toolchain |
 | `tsx` | ^4.21.0 | Dev-time TypeScript execution |
 

@@ -24,15 +24,15 @@ export function registerTools(server: McpServer): void {
 
       const lines = pages.map((page) => {
         const titleProp = page.properties["title"] ?? page.properties["Name"];
-        const title =
-          titleProp?.type === "title"
-            ? titleProp.title.map((t) => t.plain_text).join("")
-            : "(untitled)";
+        let title = "(untitled)";
+        if (titleProp?.type === "title") {
+          title = titleProp.title.map((t) => t.plain_text).join("");
+        }
         return `${page.id}  ${title}`;
       });
 
       return textResponse(lines.join("\n"));
-    }
+    },
   );
 
   server.tool(
@@ -42,7 +42,7 @@ export function registerTools(server: McpServer): void {
     async ({ page_id }) => {
       const content = await getPageBlocks(page_id);
       return textResponse(content || "(empty page)");
-    }
+    },
   );
 
   server.tool(
@@ -56,7 +56,7 @@ export function registerTools(server: McpServer): void {
     async ({ parent_id, title, content }) => {
       const page = await createPage(parent_id, title, content);
       return textResponse(`Created page: ${page.id}`);
-    }
+    },
   );
 
   server.tool(
@@ -72,10 +72,10 @@ export function registerTools(server: McpServer): void {
     async ({ database_id, filter }) => {
       const rows = await queryDatabase(
         database_id,
-        filter as Parameters<typeof queryDatabase>[1]
+        filter as Parameters<typeof queryDatabase>[1],
       );
       if (rows.length === 0) return textResponse("No rows found.");
       return textResponse(JSON.stringify(rows, null, 2));
-    }
+    },
   );
 }

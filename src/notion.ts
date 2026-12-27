@@ -6,10 +6,10 @@ import {
 } from "@notionhq/client";
 import type {
   PageObjectResponse,
-  PartialPageObjectResponse,
   BlockObjectResponse,
   PartialBlockObjectResponse,
   GetPageResponse,
+  CreatePageParameters,
   CreatePageResponse,
   QueryDataSourceParameters,
   QueryDataSourceResponse,
@@ -22,18 +22,13 @@ if (!process.env.NOTION_API_KEY) {
 
 const notion = new Client({ auth: process.env.NOTION_API_KEY });
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 export type AnyBlock = BlockObjectResponse | PartialBlockObjectResponse;
 
 /** Filter shape accepted by the Notion dataSources.query API. */
 export type NotionFilter = QueryDataSourceParameters["filter"];
 
 /** A single result row returned from a database/data-source query. */
-export type QueryRow =
-  QueryDataSourceResponse["results"][number];
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+export type QueryRow = QueryDataSourceResponse["results"][number];
 
 /** Extracts plain text from a Notion rich_text array. */
 function richTextToPlain(richText: RichTextItemResponse[]): string {
@@ -59,7 +54,10 @@ function blockToText(block: BlockObjectResponse): string {
     case "numbered_list_item":
       return `1. ${richTextToPlain(block.numbered_list_item.rich_text)}`;
     case "to_do":
-      return `[${block.to_do.checked ? "x" : " "}] ${richTextToPlain(block.to_do.rich_text)}`;
+      if (block.to_do.checked) {
+        return `[x] ${richTextToPlain(block.to_do.rich_text)}`;
+      }
+      return `[ ] ${richTextToPlain(block.to_do.rich_text)}`;
     case "toggle":
       return richTextToPlain(block.toggle.rich_text);
     case "quote":
@@ -102,14 +100,12 @@ async function fetchBlocksRecursive(blockId: string): Promise<string[]> {
   return lines;
 }
 
-// ─── Exported functions ───────────────────────────────────────────────────────
-
 /**
  * Searches all pages in the workspace matching the given query.
  * Handles pagination automatically.
  */
 export async function searchPages(
-  query: string
+  query: string,
 ): Promise<PageObjectResponse[]> {
   const results = await collectPaginatedAPI(notion.search, {
     query,
@@ -142,8 +138,17 @@ export async function getPageBlocks(pageId: string): Promise<string> {
 export async function createPage(
   parentId: string,
   title: string,
-  content: string
+  content: string,
 ): Promise<CreatePageResponse> {
+  const children: CreatePageParameters["children"] = [];
+  if (content) {
+    children.push({
+      object: "block",
+      type: "paragraph",
+      paragraph: { rich_text: [{ type: "text", text: { content } }] },
+    });
+  }
+
   return await notion.pages.create({
     parent: { page_id: parentId },
     properties: {
@@ -151,17 +156,7 @@ export async function createPage(
         title: [{ type: "text", text: { content: title } }],
       },
     },
-    children: content
-      ? [
-          {
-            object: "block" as const,
-            type: "paragraph" as const,
-            paragraph: {
-              rich_text: [{ type: "text" as const, text: { content } }],
-            },
-          },
-        ]
-      : [],
+    children,
   });
 }
 
@@ -175,7 +170,7 @@ export async function createPage(
  */
 export async function queryDatabase(
   databaseId: string,
-  filter?: NotionFilter
+  filter?: NotionFilter,
 ): Promise<QueryRow[]> {
   return await collectPaginatedAPI(notion.dataSources.query, {
     data_source_id: databaseId,

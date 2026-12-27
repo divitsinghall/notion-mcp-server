@@ -2,8 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Client } from "@notionhq/client";
 import { z } from "zod";
 import {
-  getPageTitle,
-  searchPages,
+  getTitle,
+  searchNotion,
   getPageBlocks,
   createPage,
   queryDatabase,
@@ -18,14 +18,20 @@ function textResponse(text: string): McpResponse {
 export function registerTools(server: McpServer, notion: Client): void {
   server.tool(
     "search_notion",
-    "Search Notion pages by keyword query",
+    "Search Notion pages and data sources by title",
     { query: z.string().describe("Search query") },
     async ({ query }) => {
-      const pages = await searchPages(notion, query);
-      if (pages.length === 0) return textResponse("No pages found.");
+      const results = await searchNotion(notion, query);
+      if (results.length === 0) {
+        return textResponse("No pages or data sources found.");
+      }
 
-      const lines = pages.map((page) => {
-        return `${page.id}  ${getPageTitle(page)}`;
+      const lines = results.map((item) => {
+        let label = "page";
+        if (item.object === "data_source") {
+          label = "data source";
+        }
+        return `[${label}] ${item.id}  ${getTitle(item)}`;
       });
 
       return textResponse(lines.join("\n"));

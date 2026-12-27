@@ -4,10 +4,11 @@ import {
   collectPaginatedAPI,
   isFullBlock,
   isFullDatabase,
-  isFullPage,
+  isFullPageOrDataSource,
   isNotionClientError,
 } from "@notionhq/client";
 import type {
+  DataSourceObjectResponse,
   PageObjectResponse,
   BlockObjectResponse,
   PartialBlockObjectResponse,
@@ -33,14 +34,19 @@ export type NotionFilter = QueryDataSourceParameters["filter"];
 /** A single result row returned from a database/data-source query. */
 export type QueryRow = QueryDataSourceResponse["results"][number];
 
+export type SearchResult = PageObjectResponse | DataSourceObjectResponse;
+
 /** Extracts plain text from a Notion rich_text array. */
 function richTextToPlain(richText: RichTextItemResponse[]): string {
   return richText.map((rt) => rt.plain_text).join("");
 }
 
-/** The title property can have any name, so find it by type. */
-export function getPageTitle(page: PageObjectResponse): string {
-  for (const property of Object.values(page.properties)) {
+export function getTitle(item: SearchResult): string {
+  if (item.object === "data_source") {
+    return richTextToPlain(item.title) || "(untitled)";
+  }
+  // The title property can have any name, so find it by type.
+  for (const property of Object.values(item.properties)) {
     if (property.type === "title" && property.title.length > 0) {
       return richTextToPlain(property.title);
     }
@@ -117,19 +123,18 @@ async function fetchBlocksRecursive(
 }
 
 /**
- * Searches all pages in the workspace matching the given query.
+ * Searches pages and data sources by title.
  * Handles pagination automatically.
  */
-export async function searchPages(
+export async function searchNotion(
   notion: Client,
   query: string,
-): Promise<PageObjectResponse[]> {
+): Promise<SearchResult[]> {
   const results = await collectPaginatedAPI(notion.search, {
     query,
-    filter: { value: "page", property: "object" },
     sort: { direction: "descending", timestamp: "last_edited_time" },
   });
-  return results.filter(isFullPage);
+  return results.filter(isFullPageOrDataSource);
 }
 
 /**

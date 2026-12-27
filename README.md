@@ -8,7 +8,7 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that ex
 
 | Tool name | Description | Parameters |
 |---|---|---|
-| `search_notion` | Search all pages in the workspace by keyword | `query: string` |
+| `search_notion` | Search pages and data sources by title | `query: string` |
 | `get_page_content` | Retrieve the full plain-text content of a page (recursive) | `page_id: string` |
 | `create_page` | Create a new page under a parent page | `parent_id: string`, `title: string`, `content: string` |
 | `query_database` | Query a Notion database with an optional filter | `database_id: string`, `filter?: object` |

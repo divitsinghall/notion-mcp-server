@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Client } from "@notionhq/client";
 import { z } from "zod";
 import {
+  getPageTitle,
   searchPages,
   getPageBlocks,
   createPage,
@@ -24,12 +25,7 @@ export function registerTools(server: McpServer, notion: Client): void {
       if (pages.length === 0) return textResponse("No pages found.");
 
       const lines = pages.map((page) => {
-        const titleProp = page.properties["title"] ?? page.properties["Name"];
-        let title = "(untitled)";
-        if (titleProp?.type === "title") {
-          title = titleProp.title.map((t) => t.plain_text).join("");
-        }
-        return `${page.id}  ${title}`;
+        return `${page.id}  ${getPageTitle(page)}`;
       });
 
       return textResponse(lines.join("\n"));

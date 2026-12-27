@@ -38,6 +38,16 @@ function richTextToPlain(richText: RichTextItemResponse[]): string {
   return richText.map((rt) => rt.plain_text).join("");
 }
 
+/** The title property can have any name, so find it by type. */
+export function getPageTitle(page: PageObjectResponse): string {
+  for (const property of Object.values(page.properties)) {
+    if (property.type === "title" && property.title.length > 0) {
+      return richTextToPlain(property.title);
+    }
+  }
+  return "(untitled)";
+}
+
 /**
  * Converts a single full BlockObjectResponse to a plain-text line.
  * Returns an empty string for structural/unsupported block types.

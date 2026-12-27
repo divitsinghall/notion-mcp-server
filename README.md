@@ -30,7 +30,7 @@ src/
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 22.9 or newer (the npm scripts use Node's `--env-file-if-exists` flag)
 - A Notion integration token — create one at [notion.so/my-integrations](https://www.notion.so/my-integrations)
 - The pages / databases you want to access must have the integration **shared** with them inside Notion
 
@@ -48,11 +48,13 @@ npm install
 
 **2. Set your API key**
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` in the project root and fill in the key:
 
 ```
 NOTION_API_KEY=your_notion_integration_token_here
 ```
+
+`npm run dev` and `npm start` load this file. An MCP client that starts `dist/index.js` itself does not, so set the key in the client config as shown below.
 
 **3. Build**
 

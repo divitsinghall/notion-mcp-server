@@ -7,6 +7,7 @@ import {
   getPageBlocks,
   createPage,
   queryDatabase,
+  type NotionFilter,
 } from "./notion.js";
 
 type McpResponse = { content: [{ type: "text"; text: string }] };
@@ -15,15 +16,44 @@ function textResponse(text: string): McpResponse {
   return { content: [{ type: "text", text }] };
 }
 
+const limitSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(100)
+  .default(20)
+  .describe("Maximum number of results to return, from 1 to 100");
+
+const cursorSchema = z
+  .string()
+  .optional()
+  .describe("Next cursor from the previous call, to get more results");
+
+function addCursor(text: string, nextCursor: string | null): string {
+  if (nextCursor === null) {
+    return text;
+  }
+  return `${text}\n\nNext cursor: ${nextCursor}\nThere are more results. To get them, repeat the call with this cursor.`;
+}
+
 export function registerTools(server: McpServer, notion: Client): void {
   server.tool(
     "search_notion",
     "Search Notion pages and data sources by title",
-    { query: z.string().describe("Search query") },
-    async ({ query }) => {
-      const results = await searchNotion(notion, query);
+    {
+      query: z.string().describe("Search query"),
+      limit: limitSchema,
+      cursor: cursorSchema,
+    },
+    async ({ query, limit, cursor }) => {
+      const { results, nextCursor } = await searchNotion(notion, query, {
+        limit,
+        cursor,
+      });
       if (results.length === 0) {
-        return textResponse("No pages or data sources found.");
+        return textResponse(
+          addCursor("No pages or data sources found.", nextCursor),
+        );
       }
 
       const lines = results.map((item) => {
@@ -34,7 +64,7 @@ export function registerTools(server: McpServer, notion: Client): void {
         return `[${label}] ${item.id}  ${getTitle(item)}`;
       });
 
-      return textResponse(lines.join("\n"));
+      return textResponse(addCursor(lines.join("\n"), nextCursor));
     },
   );
 
@@ -75,15 +105,20 @@ export function registerTools(server: McpServer, notion: Client): void {
         .record(z.unknown())
         .optional()
         .describe("Optional Notion filter object"),
+      limit: limitSchema,
+      cursor: cursorSchema,
     },
-    async ({ database_id, filter }) => {
-      const rows = await queryDatabase(
+    async ({ database_id, filter, limit, cursor }) => {
+      const { rows, nextCursor } = await queryDatabase(
         notion,
         database_id,
-        filter as Parameters<typeof queryDatabase>[2],
+        filter as NotionFilter,
+        { limit, cursor },
       );
-      if (rows.length === 0) return textResponse("No rows found.");
-      return textResponse(JSON.stringify(rows, null, 2));
+      if (rows.length === 0) {
+        return textResponse(addCursor("No rows found.", nextCursor));
+      }
+      return textResponse(addCursor(JSON.stringify(rows, null, 2), nextCursor));
     },
   );
 }

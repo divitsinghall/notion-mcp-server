@@ -1,11 +1,11 @@
 import {
   APIErrorCode,
   Client,
-  collectPaginatedAPI,
   isFullBlock,
   isFullDatabase,
   isFullPageOrDataSource,
   isNotionClientError,
+  iteratePaginatedAPI,
 } from "@notionhq/client";
 import type {
   DataSourceObjectResponse,
@@ -50,49 +50,71 @@ export function getTitle(item: SearchResult): string {
   return "(untitled)";
 }
 
+// About 12,000 tokens, so one page cannot fill the model's context.
+const MAX_PAGE_LENGTH = 50_000;
+
+/** Lines collected so far, with a running length to know when to stop. */
+interface PageText {
+  lines: string[];
+  length: number;
+}
+
+function addLine(page: PageText, line: string): void {
+  page.lines.push(line);
+  page.length += line.length + 1;
+}
+
 async function renderTable(
   notion: Client,
   table: TableBlockObjectResponse,
-): Promise<string[]> {
-  const rows = await collectPaginatedAPI(notion.blocks.children.list, {
+  depth: number,
+  page: PageText,
+): Promise<void> {
+  const rows = iteratePaginatedAPI(notion.blocks.children.list, {
     block_id: table.id,
   });
-  const lines: string[] = [];
-  for (const row of rows) {
+  let isFirstRow = true;
+  for await (const row of rows) {
+    if (page.length > MAX_PAGE_LENGTH) {
+      return;
+    }
     if (!isFullBlock(row) || row.type !== "table_row") {
       continue;
     }
-    lines.push(tableRowToText(row));
-    if (lines.length === 1 && table.table.has_column_header) {
+    addLine(page, indent(tableRowToText(row), depth));
+    if (isFirstRow && table.table.has_column_header) {
       const dashes = row.table_row.cells.map(() => "---");
-      lines.push(`| ${dashes.join(" | ")} |`);
+      addLine(page, indent(`| ${dashes.join(" | ")} |`, depth));
     }
+    isFirstRow = false;
   }
-  return lines;
 }
 
-/** Renders the children of a page or block, one string per block. */
+/** Adds the children of a page or block to `page`, one line per block. */
 async function renderChildren(
   notion: Client,
   parentId: string,
   depth: number,
-): Promise<string[]> {
-  const blocks = await collectPaginatedAPI(notion.blocks.children.list, {
+  page: PageText,
+): Promise<void> {
+  // This iterator fetches 100 blocks at a time, so returning early saves calls.
+  const blocks = iteratePaginatedAPI(notion.blocks.children.list, {
     block_id: parentId,
   });
-
-  const lines: string[] = [];
   let listNumber = 0;
 
-  for (const block of blocks) {
+  for await (const block of blocks) {
+    if (page.length > MAX_PAGE_LENGTH) {
+      return;
+    }
+
     if (!isFullBlock(block)) {
-      lines.push(indent("[Unsupported block: no access]", depth));
+      addLine(page, indent("[Unsupported block: no access]", depth));
       continue;
     }
 
     if (block.type === "table") {
-      const rows = await renderTable(notion, block);
-      lines.push(...rows.map((row) => indent(row, depth)));
+      await renderTable(notion, block, depth, page);
       listNumber = 0;
       continue;
     }
@@ -107,7 +129,7 @@ async function renderChildren(
 
     const text = blockToText(block, listNumber);
     if (text !== "") {
-      lines.push(indent(text, depth));
+      addLine(page, indent(text, depth));
     }
 
     // A child page has its own ID and can be read with a separate call.
@@ -122,26 +144,32 @@ async function renderChildren(
       ) {
         childDepth = depth;
       }
-      lines.push(...(await renderChildren(notion, block.id, childDepth)));
+      await renderChildren(notion, block.id, childDepth, page);
     }
   }
-
-  return lines;
 }
 
-/**
- * Searches pages and data sources by title.
- * Handles pagination automatically.
- */
+export interface PageOptions {
+  limit: number;
+  cursor?: string;
+}
+
+/** Searches pages and data sources by title, one page of results at a time. */
 export async function searchNotion(
   notion: Client,
   query: string,
-): Promise<SearchResult[]> {
-  const results = await collectPaginatedAPI(notion.search, {
+  options: PageOptions,
+): Promise<{ results: SearchResult[]; nextCursor: string | null }> {
+  const response = await notion.search({
     query,
     sort: { direction: "descending", timestamp: "last_edited_time" },
+    page_size: options.limit,
+    start_cursor: options.cursor,
   });
-  return results.filter(isFullPageOrDataSource);
+  return {
+    results: response.results.filter(isFullPageOrDataSource),
+    nextCursor: response.next_cursor,
+  };
 }
 
 /**
@@ -159,8 +187,13 @@ export async function getPageBlocks(
   notion: Client,
   pageId: string,
 ): Promise<string> {
-  const lines = await renderChildren(notion, pageId, 0);
-  return lines.join("\n");
+  const page: PageText = { lines: [], length: 0 };
+  await renderChildren(notion, pageId, 0, page);
+  const text = page.lines.join("\n");
+  if (text.length > MAX_PAGE_LENGTH) {
+    return `${text.slice(0, MAX_PAGE_LENGTH)}\n[Truncated: this page is longer than ${MAX_PAGE_LENGTH} characters. The rest is not shown and this tool cannot return it.]`;
+  }
+  return text;
 }
 
 /**
@@ -241,17 +274,21 @@ async function findDataSourceId(notion: Client, id: string): Promise<string> {
 }
 
 /**
- * Queries a database with an optional filter and returns all matching rows.
+ * Queries a database with an optional filter, one page of results at a time.
  * Accepts a database ID or a data source ID.
  */
 export async function queryDatabase(
   notion: Client,
   databaseId: string,
-  filter?: NotionFilter,
-): Promise<QueryRow[]> {
+  filter: NotionFilter,
+  options: PageOptions,
+): Promise<{ rows: QueryRow[]; nextCursor: string | null }> {
   const dataSourceId = await findDataSourceId(notion, databaseId);
-  return await collectPaginatedAPI(notion.dataSources.query, {
+  const response = await notion.dataSources.query({
     data_source_id: dataSourceId,
-    ...(filter !== undefined && { filter }),
+    filter,
+    page_size: options.limit,
+    start_cursor: options.cursor,
   });
+  return { rows: response.results, nextCursor: response.next_cursor };
 }

@@ -8,10 +8,10 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that ex
 
 | Tool name | Description | Parameters |
 |---|---|---|
-| `search_notion` | Search pages and data sources by title | `query: string` |
+| `search_notion` | Search pages and data sources by title | `query: string`, `limit?: number`, `cursor?: string` |
 | `get_page_content` | Read the content of a page as Markdown-like text | `page_id: string` |
 | `create_page` | Create a page under a parent page from basic Markdown | `parent_id: string`, `title: string`, `content: string` |
-| `query_database` | Query a Notion database with an optional filter | `database_id: string`, `filter?: object` |
+| `query_database` | Query a Notion database with an optional filter | `database_id: string`, `filter?: object`, `limit?: number`, `cursor?: string` |
 
 `get_page_content` renders headings, paragraphs, lists, to-dos, toggles, quotes, callouts, code blocks, dividers and tables. Nested blocks are indented, and links and bold text are kept. Child pages are listed with their IDs but not expanded. Other block types appear as `[Unsupported block: type]`.
 
@@ -142,5 +142,5 @@ Add to `.cursor/mcp.json` in your project (or the global Cursor settings):
 
 - **Database IDs**: in Notion API version 2025-09-03 a database and its data sources have different IDs. `query_database` accepts either. For a database ID it looks up the data source, and if there is more than one it returns the list to choose from.
 - **Creating pages**: headings, bullets, numbered lists, to-dos, quotes, code blocks and paragraphs become Notion blocks. Nested lists are flattened, and tables, links and bold are kept as typed. Long content is sent in batches. If a later batch fails, the tool returns the page ID and says the page is incomplete.
-- **Pagination** — all list endpoints use `collectPaginatedAPI` from the SDK, so results are never truncated at a single page boundary.
+- **Limits**: search and queries return 20 results by default and 100 at most, with a cursor for the next page. Page content stops at 50,000 characters with a message that it was truncated.
 - **`.env` is git-ignored** — your integration token will never be committed.

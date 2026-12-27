@@ -1,4 +1,9 @@
-import { collectPaginatedAPI, isFullBlock, isFullPage } from "@notionhq/client";
+import {
+  Client,
+  collectPaginatedAPI,
+  isFullBlock,
+  isFullPage,
+} from "@notionhq/client";
 import type {
   PageObjectResponse,
   BlockObjectResponse,

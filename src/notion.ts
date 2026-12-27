@@ -271,6 +271,30 @@ async function findDataSourceId(notion: Client, id: string): Promise<string> {
 }
 
 /**
+ * Adds the property names and types to a filter error, so the model can fix
+ * the filter. Returns the original error if the schema cannot be read.
+ */
+async function explainFilterError(
+  notion: Client,
+  dataSourceId: string,
+  error: Error,
+): Promise<Error> {
+  try {
+    const source = await notion.dataSources.retrieve({
+      data_source_id: dataSourceId,
+    });
+    const properties = Object.entries(source.properties).map(
+      ([name, property]) => `- ${name} (${property.type})`,
+    );
+    return new Error(
+      `Notion rejected the filter. Notion said: ${error.message}\nFix the filter using these properties and types:\n${properties.join("\n")}`,
+    );
+  } catch {
+    return error;
+  }
+}
+
+/**
  * Queries a database with an optional filter, one page of results at a time.
  * Accepts a database ID or a data source ID.
  */
@@ -281,11 +305,22 @@ export async function queryDatabase(
   options: PageOptions,
 ): Promise<{ rows: QueryRow[]; nextCursor: string | null }> {
   const dataSourceId = await findDataSourceId(notion, databaseId);
-  const response = await notion.dataSources.query({
-    data_source_id: dataSourceId,
-    filter,
-    page_size: options.limit,
-    start_cursor: options.cursor,
-  });
-  return { rows: response.results, nextCursor: response.next_cursor };
+  try {
+    const response = await notion.dataSources.query({
+      data_source_id: dataSourceId,
+      filter,
+      page_size: options.limit,
+      start_cursor: options.cursor,
+    });
+    return { rows: response.results, nextCursor: response.next_cursor };
+  } catch (error) {
+    if (
+      filter !== undefined &&
+      isNotionClientError(error) &&
+      error.code === APIErrorCode.ValidationError
+    ) {
+      throw await explainFilterError(notion, dataSourceId, error);
+    }
+    throw error;
+  }
 }

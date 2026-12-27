@@ -138,6 +138,6 @@ Add to `.cursor/mcp.json` in your project (or the global Cursor settings):
 
 ## Notes
 
-- **SDK v5 database queries** — `@notionhq/client` v5 renamed "databases" to "data sources" internally. `queryDatabase` maps your `database_id` argument to `data_source_id` and calls `notion.dataSources.query` accordingly.
+- **Database IDs**: in Notion API version 2025-09-03 a database and its data sources have different IDs. `query_database` accepts either. For a database ID it looks up the data source, and if there is more than one it returns the list to choose from.
 - **Pagination** — all list endpoints use `collectPaginatedAPI` from the SDK, so results are never truncated at a single page boundary.
 - **`.env` is git-ignored** — your integration token will never be committed.

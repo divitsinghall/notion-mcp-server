@@ -64,7 +64,7 @@ export function registerTools(server: McpServer, notion: Client): void {
     "query_database",
     "Query a Notion database with an optional filter",
     {
-      database_id: z.string().describe("Notion database ID"),
+      database_id: z.string().describe("Notion database ID or data source ID"),
       filter: z
         .record(z.unknown())
         .optional()

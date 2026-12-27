@@ -1,13 +1,17 @@
 import {
+  APIErrorCode,
   Client,
   collectPaginatedAPI,
   isFullBlock,
+  isFullDatabase,
   isFullPage,
+  isNotionClientError,
 } from "@notionhq/client";
 import type {
   PageObjectResponse,
   BlockObjectResponse,
   PartialBlockObjectResponse,
+  GetDatabaseResponse,
   GetPageResponse,
   CreatePageParameters,
   CreatePageResponse,
@@ -171,20 +175,53 @@ export async function createPage(
 }
 
 /**
- * Queries a Notion database (data source in SDK v5+) with an optional filter.
- * Handles pagination and returns all matching rows.
- *
- * @param databaseId - The Notion database / data-source ID.
- * @param filter     - Optional structured filter object (same shape as the
- *                     Notion API filter parameter).
+ * Returns the data source ID to query. A database and its data sources have
+ * different IDs, and only the data source can be queried.
+ */
+async function findDataSourceId(notion: Client, id: string): Promise<string> {
+  let database: GetDatabaseResponse;
+  try {
+    database = await notion.databases.retrieve({ database_id: id });
+  } catch (error) {
+    // The ID may already be a data source ID, which this endpoint rejects.
+    if (
+      isNotionClientError(error) &&
+      (error.code === APIErrorCode.ObjectNotFound ||
+        error.code === APIErrorCode.ValidationError)
+    ) {
+      return id;
+    }
+    throw error;
+  }
+
+  if (!isFullDatabase(database) || database.data_sources.length === 0) {
+    throw new Error(
+      `Database ${id} has no data source this integration can read. If it is a linked view, use the original database and share that with the integration.`,
+    );
+  }
+  if (database.data_sources.length > 1) {
+    const options = database.data_sources.map(
+      (source) => `- ${source.name}: ${source.id}`,
+    );
+    throw new Error(
+      `Database ${id} has more than one data source. Call query_database again with one of these IDs as database_id:\n${options.join("\n")}`,
+    );
+  }
+  return database.data_sources[0].id;
+}
+
+/**
+ * Queries a database with an optional filter and returns all matching rows.
+ * Accepts a database ID or a data source ID.
  */
 export async function queryDatabase(
   notion: Client,
   databaseId: string,
   filter?: NotionFilter,
 ): Promise<QueryRow[]> {
+  const dataSourceId = await findDataSourceId(notion, databaseId);
   return await collectPaginatedAPI(notion.dataSources.query, {
-    data_source_id: databaseId,
+    data_source_id: dataSourceId,
     ...(filter !== undefined && { filter }),
   });
 }

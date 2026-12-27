@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { Client } from "@notionhq/client";
 import { z } from "zod";
 import {
   searchPages,
@@ -13,13 +14,13 @@ function textResponse(text: string): McpResponse {
   return { content: [{ type: "text", text }] };
 }
 
-export function registerTools(server: McpServer): void {
+export function registerTools(server: McpServer, notion: Client): void {
   server.tool(
     "search_notion",
     "Search Notion pages by keyword query",
     { query: z.string().describe("Search query") },
     async ({ query }) => {
-      const pages = await searchPages(query);
+      const pages = await searchPages(notion, query);
       if (pages.length === 0) return textResponse("No pages found.");
 
       const lines = pages.map((page) => {
@@ -40,7 +41,7 @@ export function registerTools(server: McpServer): void {
     "Retrieve the plain-text content of a Notion page",
     { page_id: z.string().describe("Notion page ID") },
     async ({ page_id }) => {
-      const content = await getPageBlocks(page_id);
+      const content = await getPageBlocks(notion, page_id);
       return textResponse(content || "(empty page)");
     },
   );
@@ -54,7 +55,7 @@ export function registerTools(server: McpServer): void {
       content: z.string().describe("Initial paragraph content"),
     },
     async ({ parent_id, title, content }) => {
-      const page = await createPage(parent_id, title, content);
+      const page = await createPage(notion, parent_id, title, content);
       return textResponse(`Created page: ${page.id}`);
     },
   );
@@ -71,8 +72,9 @@ export function registerTools(server: McpServer): void {
     },
     async ({ database_id, filter }) => {
       const rows = await queryDatabase(
+        notion,
         database_id,
-        filter as Parameters<typeof queryDatabase>[1],
+        filter as Parameters<typeof queryDatabase>[2],
       );
       if (rows.length === 0) return textResponse("No rows found.");
       return textResponse(JSON.stringify(rows, null, 2));

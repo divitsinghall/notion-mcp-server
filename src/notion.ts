@@ -1,10 +1,6 @@
-import {
-  Client,
-  collectPaginatedAPI,
-  isFullBlock,
-  isFullPage,
-} from "@notionhq/client";
+import { collectPaginatedAPI, isFullBlock, isFullPage } from "@notionhq/client";
 import type {
+  Client,
   PageObjectResponse,
   BlockObjectResponse,
   PartialBlockObjectResponse,
@@ -15,12 +11,6 @@ import type {
   QueryDataSourceResponse,
   RichTextItemResponse,
 } from "@notionhq/client";
-
-if (!process.env.NOTION_API_KEY) {
-  throw new Error("NOTION_API_KEY environment variable is required");
-}
-
-const notion = new Client({ auth: process.env.NOTION_API_KEY });
 
 export type AnyBlock = BlockObjectResponse | PartialBlockObjectResponse;
 
@@ -78,7 +68,10 @@ function blockToText(block: BlockObjectResponse): string {
 }
 
 /** Recursively fetches all block children and accumulates plain-text lines. */
-async function fetchBlocksRecursive(blockId: string): Promise<string[]> {
+async function fetchBlocksRecursive(
+  notion: Client,
+  blockId: string,
+): Promise<string[]> {
   const blocks = await collectPaginatedAPI(notion.blocks.children.list, {
     block_id: blockId,
   });
@@ -92,7 +85,7 @@ async function fetchBlocksRecursive(blockId: string): Promise<string[]> {
     if (text) lines.push(text);
 
     if (block.has_children) {
-      const childLines = await fetchBlocksRecursive(block.id);
+      const childLines = await fetchBlocksRecursive(notion, block.id);
       lines.push(...childLines);
     }
   }
@@ -105,6 +98,7 @@ async function fetchBlocksRecursive(blockId: string): Promise<string[]> {
  * Handles pagination automatically.
  */
 export async function searchPages(
+  notion: Client,
   query: string,
 ): Promise<PageObjectResponse[]> {
   const results = await collectPaginatedAPI(notion.search, {
@@ -118,7 +112,10 @@ export async function searchPages(
 /**
  * Fetches a page along with all its properties.
  */
-export async function getPage(pageId: string): Promise<GetPageResponse> {
+export async function getPage(
+  notion: Client,
+  pageId: string,
+): Promise<GetPageResponse> {
   return await notion.pages.retrieve({ page_id: pageId });
 }
 
@@ -126,8 +123,11 @@ export async function getPage(pageId: string): Promise<GetPageResponse> {
  * Recursively fetches all block content from a page and returns it as
  * newline-separated plain text.
  */
-export async function getPageBlocks(pageId: string): Promise<string> {
-  const lines = await fetchBlocksRecursive(pageId);
+export async function getPageBlocks(
+  notion: Client,
+  pageId: string,
+): Promise<string> {
+  const lines = await fetchBlocksRecursive(notion, pageId);
   return lines.filter(Boolean).join("\n");
 }
 
@@ -136,6 +136,7 @@ export async function getPageBlocks(pageId: string): Promise<string> {
  * content. Returns the full Notion API response.
  */
 export async function createPage(
+  notion: Client,
   parentId: string,
   title: string,
   content: string,
@@ -169,6 +170,7 @@ export async function createPage(
  *                     Notion API filter parameter).
  */
 export async function queryDatabase(
+  notion: Client,
   databaseId: string,
   filter?: NotionFilter,
 ): Promise<QueryRow[]> {

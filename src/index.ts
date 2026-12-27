@@ -1,10 +1,16 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { Client } from "@notionhq/client";
 import { registerTools } from "./tools.js";
 
-const server = new McpServer({ name: "notion-mcp-server", version: "1.0.0" });
+const apiKey = process.env.NOTION_API_KEY;
+if (!apiKey) {
+  throw new Error("NOTION_API_KEY environment variable is required");
+}
 
-registerTools(server);
+const notion = new Client({ auth: apiKey });
+const server = new McpServer({ name: "notion-mcp-server", version: "1.0.0" });
+registerTools(server, notion);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

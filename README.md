@@ -10,7 +10,7 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that ex
 |---|---|---|
 | `search_notion` | Search pages and data sources by title | `query: string` |
 | `get_page_content` | Retrieve the full plain-text content of a page (recursive) | `page_id: string` |
-| `create_page` | Create a new page under a parent page | `parent_id: string`, `title: string`, `content: string` |
+| `create_page` | Create a page under a parent page from basic Markdown | `parent_id: string`, `title: string`, `content: string` |
 | `query_database` | Query a Notion database with an optional filter | `database_id: string`, `filter?: object` |
 
 `get_page_content` walks the entire block tree depth-first and renders headings, paragraphs, lists, to-dos, toggles, quotes, callouts, code blocks, and dividers as plain text.
@@ -139,5 +139,6 @@ Add to `.cursor/mcp.json` in your project (or the global Cursor settings):
 ## Notes
 
 - **Database IDs**: in Notion API version 2025-09-03 a database and its data sources have different IDs. `query_database` accepts either. For a database ID it looks up the data source, and if there is more than one it returns the list to choose from.
+- **Creating pages**: headings, bullets, numbered lists, to-dos, quotes, code blocks and paragraphs become Notion blocks. Nested lists are flattened, and tables, links and bold are kept as typed. Long content is sent in batches. If a later batch fails, the tool returns the page ID and says the page is incomplete.
 - **Pagination** — all list endpoints use `collectPaginatedAPI` from the SDK, so results are never truncated at a single page boundary.
 - **`.env` is git-ignored** — your integration token will never be committed.

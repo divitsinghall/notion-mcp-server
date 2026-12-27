@@ -54,11 +54,15 @@ export function registerTools(server: McpServer, notion: Client): void {
     {
       parent_id: z.string().describe("Parent page ID"),
       title: z.string().describe("Page title"),
-      content: z.string().describe("Initial paragraph content"),
+      content: z
+        .string()
+        .describe(
+          "Page content in basic Markdown: headings, bullets, numbered lists, to-dos, quotes, code blocks and paragraphs. Nested lists are flattened. Tables, links and bold are kept as typed.",
+        ),
     },
     async ({ parent_id, title, content }) => {
-      const page = await createPage(notion, parent_id, title, content);
-      return textResponse(`Created page: ${page.id}`);
+      const pageId = await createPage(notion, parent_id, title, content);
+      return textResponse(`Created page: ${pageId}`);
     },
   );
 

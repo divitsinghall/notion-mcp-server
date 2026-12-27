@@ -14,12 +14,11 @@ import type {
   PartialBlockObjectResponse,
   GetDatabaseResponse,
   GetPageResponse,
-  CreatePageParameters,
-  CreatePageResponse,
   QueryDataSourceParameters,
   QueryDataSourceResponse,
   RichTextItemResponse,
 } from "@notionhq/client";
+import { markdownToBlocks, splitIntoBatches, toRichText } from "./markdown.js";
 
 export function createNotionClient(apiKey: string): Client {
   // Pinned because a newer version can change request and response shapes.
@@ -160,33 +159,44 @@ export async function getPageBlocks(
 }
 
 /**
- * Creates a new page under a parent page with a title and optional paragraph
- * content. Returns the full Notion API response.
+ * Creates a page from Markdown content and returns its ID. Content that does
+ * not fit in the first request is appended in batches.
  */
 export async function createPage(
   notion: Client,
   parentId: string,
   title: string,
   content: string,
-): Promise<CreatePageResponse> {
-  const children: CreatePageParameters["children"] = [];
-  if (content) {
-    children.push({
-      object: "block",
-      type: "paragraph",
-      paragraph: { rich_text: [{ type: "text", text: { content } }] },
-    });
+): Promise<string> {
+  const blocks = markdownToBlocks(content);
+  const [firstBatch = [], ...laterBatches] = splitIntoBatches(blocks);
+
+  const page = await notion.pages.create({
+    parent: { page_id: parentId },
+    properties: { title: { title: toRichText(title) } },
+    children: firstBatch,
+  });
+
+  let written = firstBatch.length;
+  for (const batch of laterBatches) {
+    try {
+      await notion.blocks.children.append({
+        block_id: page.id,
+        children: batch,
+      });
+    } catch (error) {
+      let reason = String(error);
+      if (error instanceof Error) {
+        reason = error.message;
+      }
+      throw new Error(
+        `Page ${page.id} was created but is incomplete: ${written} of ${blocks.length} blocks were confirmed. Do not create it again. Tell the user the rest is missing. Reason: ${reason}`,
+      );
+    }
+    written += batch.length;
   }
 
-  return await notion.pages.create({
-    parent: { page_id: parentId },
-    properties: {
-      title: {
-        title: [{ type: "text", text: { content: title } }],
-      },
-    },
-    children,
-  });
+  return page.id;
 }
 
 /**

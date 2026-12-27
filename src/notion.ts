@@ -1,6 +1,5 @@
 import { collectPaginatedAPI, isFullBlock, isFullPage } from "@notionhq/client";
 import type {
-  Client,
   PageObjectResponse,
   BlockObjectResponse,
   PartialBlockObjectResponse,
@@ -11,6 +10,11 @@ import type {
   QueryDataSourceResponse,
   RichTextItemResponse,
 } from "@notionhq/client";
+
+export function createNotionClient(apiKey: string): Client {
+  // Pinned because a newer version can change request and response shapes.
+  return new Client({ auth: apiKey, notionVersion: "2025-09-03" });
+}
 
 export type AnyBlock = BlockObjectResponse | PartialBlockObjectResponse;
 

@@ -26,6 +26,7 @@ src/
   notion.ts   — Notion client wrapper (all API calls live here)
   markdown.ts — Markdown to Notion blocks
   render.ts   — Notion blocks to text
+  errors.ts   — Error messages for the model
   properties.ts — Database rows to text
 ```
 
@@ -143,5 +144,6 @@ Add to `.cursor/mcp.json` in your project (or the global Cursor settings):
 
 - **Database IDs**: in Notion API version 2025-09-03 a database and its data sources have different IDs. `query_database` accepts either. For a database ID it looks up the data source, and if there is more than one it returns the list to choose from.
 - **Creating pages**: headings, bullets, numbered lists, to-dos, quotes, code blocks and paragraphs become Notion blocks. Nested lists are flattened, and tables, links and bold are kept as typed. Long content is sent in batches. If a later batch fails, the tool returns the page ID and says the page is incomplete.
+- **Errors**: a failed call returns `isError: true` with a message that says what to do next, for example to share the page with the integration.
 - **Limits**: search and queries return 20 results by default and 100 at most, with a cursor for the next page. Page content stops at 50,000 characters with a message that it was truncated.
 - **`.env` is git-ignored** — your integration token will never be committed.

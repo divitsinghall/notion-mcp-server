@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Client } from "@notionhq/client";
 import { z } from "zod";
+import { checkId, describeError } from "./errors.js";
 import {
   getTitle,
   searchNotion,
@@ -11,10 +13,16 @@ import {
 } from "./notion.js";
 import { rowToText } from "./properties.js";
 
-type McpResponse = { content: [{ type: "text"; text: string }] };
-
-function textResponse(text: string): McpResponse {
-  return { content: [{ type: "text", text }] };
+/** Runs a tool and reports any failure in words the model can act on. */
+async function runTool(action: () => Promise<string>): Promise<CallToolResult> {
+  try {
+    return { content: [{ type: "text", text: await action() }] };
+  } catch (error) {
+    return {
+      content: [{ type: "text", text: describeError(error) }],
+      isError: true,
+    };
+  }
 }
 
 const limitSchema = z
@@ -46,37 +54,38 @@ export function registerTools(server: McpServer, notion: Client): void {
       limit: limitSchema,
       cursor: cursorSchema,
     },
-    async ({ query, limit, cursor }) => {
-      const { results, nextCursor } = await searchNotion(notion, query, {
-        limit,
-        cursor,
-      });
-      if (results.length === 0) {
-        return textResponse(
-          addCursor("No pages or data sources found.", nextCursor),
-        );
-      }
-
-      const lines = results.map((item) => {
-        let label = "page";
-        if (item.object === "data_source") {
-          label = "data source";
+    async ({ query, limit, cursor }) =>
+      runTool(async () => {
+        const { results, nextCursor } = await searchNotion(notion, query, {
+          limit,
+          cursor,
+        });
+        if (results.length === 0) {
+          return addCursor("No pages or data sources found.", nextCursor);
         }
-        return `[${label}] ${item.id}  ${getTitle(item)}`;
-      });
 
-      return textResponse(addCursor(lines.join("\n"), nextCursor));
-    },
+        const lines = results.map((item) => {
+          let label = "page";
+          if (item.object === "data_source") {
+            label = "data source";
+          }
+          return `[${label}] ${item.id}  ${getTitle(item)}`;
+        });
+
+        return addCursor(lines.join("\n"), nextCursor);
+      }),
   );
 
   server.tool(
     "get_page_content",
     "Retrieve the content of a Notion page as Markdown-like text. Child pages are listed with their IDs, not expanded.",
     { page_id: z.string().describe("Notion page ID") },
-    async ({ page_id }) => {
-      const content = await getPageBlocks(notion, page_id);
-      return textResponse(content || "(empty page)");
-    },
+    async ({ page_id }) =>
+      runTool(async () => {
+        checkId(page_id);
+        const content = await getPageBlocks(notion, page_id);
+        return content || "(empty page)";
+      }),
   );
 
   server.tool(
@@ -91,10 +100,12 @@ export function registerTools(server: McpServer, notion: Client): void {
           "Page content in basic Markdown: headings, bullets, numbered lists, to-dos, quotes, code blocks and paragraphs. Nested lists are flattened. Tables, links and bold are kept as typed.",
         ),
     },
-    async ({ parent_id, title, content }) => {
-      const pageId = await createPage(notion, parent_id, title, content);
-      return textResponse(`Created page: ${pageId}`);
-    },
+    async ({ parent_id, title, content }) =>
+      runTool(async () => {
+        checkId(parent_id);
+        const pageId = await createPage(notion, parent_id, title, content);
+        return `Created page: ${pageId}`;
+      }),
   );
 
   server.tool(
@@ -109,18 +120,20 @@ export function registerTools(server: McpServer, notion: Client): void {
       limit: limitSchema,
       cursor: cursorSchema,
     },
-    async ({ database_id, filter, limit, cursor }) => {
-      const { rows, nextCursor } = await queryDatabase(
-        notion,
-        database_id,
-        filter as NotionFilter,
-        { limit, cursor },
-      );
-      if (rows.length === 0) {
-        return textResponse(addCursor("No rows found.", nextCursor));
-      }
-      const text = rows.map(rowToText).join("\n\n");
-      return textResponse(addCursor(text, nextCursor));
-    },
+    async ({ database_id, filter, limit, cursor }) =>
+      runTool(async () => {
+        checkId(database_id);
+        const { rows, nextCursor } = await queryDatabase(
+          notion,
+          database_id,
+          filter as NotionFilter,
+          { limit, cursor },
+        );
+        if (rows.length === 0) {
+          return addCursor("No rows found.", nextCursor);
+        }
+        const text = rows.map(rowToText).join("\n\n");
+        return addCursor(text, nextCursor);
+      }),
   );
 }

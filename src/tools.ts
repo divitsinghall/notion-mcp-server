@@ -40,7 +40,7 @@ export function registerTools(server: McpServer, notion: Client): void {
 
   server.tool(
     "get_page_content",
-    "Retrieve the plain-text content of a Notion page",
+    "Retrieve the content of a Notion page as Markdown-like text. Child pages are listed with their IDs, not expanded.",
     { page_id: z.string().describe("Notion page ID") },
     async ({ page_id }) => {
       const content = await getPageBlocks(notion, page_id);

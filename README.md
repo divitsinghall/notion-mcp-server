@@ -9,11 +9,11 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that ex
 | Tool name | Description | Parameters |
 |---|---|---|
 | `search_notion` | Search pages and data sources by title | `query: string` |
-| `get_page_content` | Retrieve the full plain-text content of a page (recursive) | `page_id: string` |
+| `get_page_content` | Read the content of a page as Markdown-like text | `page_id: string` |
 | `create_page` | Create a page under a parent page from basic Markdown | `parent_id: string`, `title: string`, `content: string` |
 | `query_database` | Query a Notion database with an optional filter | `database_id: string`, `filter?: object` |
 
-`get_page_content` walks the entire block tree depth-first and renders headings, paragraphs, lists, to-dos, toggles, quotes, callouts, code blocks, and dividers as plain text.
+`get_page_content` renders headings, paragraphs, lists, to-dos, toggles, quotes, callouts, code blocks, dividers and tables. Nested blocks are indented, and links and bold text are kept. Child pages are listed with their IDs but not expanded. Other block types appear as `[Unsupported block: type]`.
 
 ---
 
@@ -24,6 +24,8 @@ src/
   index.ts    — MCP server entry point (McpServer + StdioServerTransport)
   tools.ts    — Tool definitions and Zod schemas, registered on the server
   notion.ts   — Notion client wrapper (all API calls live here)
+  markdown.ts — Markdown to Notion blocks
+  render.ts   — Notion blocks to text
 ```
 
 ---

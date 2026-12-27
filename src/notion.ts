@@ -10,22 +10,24 @@ import {
 import type {
   DataSourceObjectResponse,
   PageObjectResponse,
-  BlockObjectResponse,
-  PartialBlockObjectResponse,
   GetDatabaseResponse,
   GetPageResponse,
   QueryDataSourceParameters,
   QueryDataSourceResponse,
-  RichTextItemResponse,
+  TableBlockObjectResponse,
 } from "@notionhq/client";
+import {
+  blockToText,
+  indent,
+  richTextToPlain,
+  tableRowToText,
+} from "./render.js";
 import { markdownToBlocks, splitIntoBatches, toRichText } from "./markdown.js";
 
 export function createNotionClient(apiKey: string): Client {
   // Pinned because a newer version can change request and response shapes.
   return new Client({ auth: apiKey, notionVersion: "2025-09-03" });
 }
-
-export type AnyBlock = BlockObjectResponse | PartialBlockObjectResponse;
 
 /** Filter shape accepted by the Notion dataSources.query API. */
 export type NotionFilter = QueryDataSourceParameters["filter"];
@@ -34,11 +36,6 @@ export type NotionFilter = QueryDataSourceParameters["filter"];
 export type QueryRow = QueryDataSourceResponse["results"][number];
 
 export type SearchResult = PageObjectResponse | DataSourceObjectResponse;
-
-/** Extracts plain text from a Notion rich_text array. */
-function richTextToPlain(richText: RichTextItemResponse[]): string {
-  return richText.map((rt) => rt.plain_text).join("");
-}
 
 export function getTitle(item: SearchResult): string {
   if (item.object === "data_source") {
@@ -53,68 +50,79 @@ export function getTitle(item: SearchResult): string {
   return "(untitled)";
 }
 
-/**
- * Converts a single full BlockObjectResponse to a plain-text line.
- * Returns an empty string for structural/unsupported block types.
- */
-function blockToText(block: BlockObjectResponse): string {
-  switch (block.type) {
-    case "paragraph":
-      return richTextToPlain(block.paragraph.rich_text);
-    case "heading_1":
-      return `# ${richTextToPlain(block.heading_1.rich_text)}`;
-    case "heading_2":
-      return `## ${richTextToPlain(block.heading_2.rich_text)}`;
-    case "heading_3":
-      return `### ${richTextToPlain(block.heading_3.rich_text)}`;
-    case "bulleted_list_item":
-      return `• ${richTextToPlain(block.bulleted_list_item.rich_text)}`;
-    case "numbered_list_item":
-      return `1. ${richTextToPlain(block.numbered_list_item.rich_text)}`;
-    case "to_do":
-      if (block.to_do.checked) {
-        return `[x] ${richTextToPlain(block.to_do.rich_text)}`;
-      }
-      return `[ ] ${richTextToPlain(block.to_do.rich_text)}`;
-    case "toggle":
-      return richTextToPlain(block.toggle.rich_text);
-    case "quote":
-      return `> ${richTextToPlain(block.quote.rich_text)}`;
-    case "callout":
-      return richTextToPlain(block.callout.rich_text);
-    case "code":
-      return `\`\`\`${block.code.language}\n${richTextToPlain(block.code.rich_text)}\n\`\`\``;
-    case "child_page":
-      return `[Page: ${block.child_page.title}]`;
-    case "child_database":
-      return `[Database: ${block.child_database.title}]`;
-    case "divider":
-      return "---";
-    default:
-      return "";
+async function renderTable(
+  notion: Client,
+  table: TableBlockObjectResponse,
+): Promise<string[]> {
+  const rows = await collectPaginatedAPI(notion.blocks.children.list, {
+    block_id: table.id,
+  });
+  const lines: string[] = [];
+  for (const row of rows) {
+    if (!isFullBlock(row) || row.type !== "table_row") {
+      continue;
+    }
+    lines.push(tableRowToText(row));
+    if (lines.length === 1 && table.table.has_column_header) {
+      const dashes = row.table_row.cells.map(() => "---");
+      lines.push(`| ${dashes.join(" | ")} |`);
+    }
   }
+  return lines;
 }
 
-/** Recursively fetches all block children and accumulates plain-text lines. */
-async function fetchBlocksRecursive(
+/** Renders the children of a page or block, one string per block. */
+async function renderChildren(
   notion: Client,
-  blockId: string,
+  parentId: string,
+  depth: number,
 ): Promise<string[]> {
   const blocks = await collectPaginatedAPI(notion.blocks.children.list, {
-    block_id: blockId,
+    block_id: parentId,
   });
 
   const lines: string[] = [];
+  let listNumber = 0;
 
   for (const block of blocks) {
-    if (!isFullBlock(block)) continue;
+    if (!isFullBlock(block)) {
+      lines.push(indent("[Unsupported block: no access]", depth));
+      continue;
+    }
 
-    const text = blockToText(block);
-    if (text) lines.push(text);
+    if (block.type === "table") {
+      const rows = await renderTable(notion, block);
+      lines.push(...rows.map((row) => indent(row, depth)));
+      listNumber = 0;
+      continue;
+    }
 
-    if (block.has_children) {
-      const childLines = await fetchBlocksRecursive(notion, block.id);
-      lines.push(...childLines);
+    if (block.type !== "numbered_list_item") {
+      listNumber = 0;
+    } else if (listNumber === 0) {
+      listNumber = block.numbered_list_item.list_start_index ?? 1;
+    } else {
+      listNumber += 1;
+    }
+
+    const text = blockToText(block, listNumber);
+    if (text !== "") {
+      lines.push(indent(text, depth));
+    }
+
+    // A child page has its own ID and can be read with a separate call.
+    const isSeparatePage =
+      block.type === "child_page" || block.type === "child_database";
+    if (block.has_children && !isSeparatePage) {
+      let childDepth = depth + 1;
+      if (
+        block.type === "column_list" ||
+        block.type === "column" ||
+        block.type === "synced_block"
+      ) {
+        childDepth = depth;
+      }
+      lines.push(...(await renderChildren(notion, block.id, childDepth)));
     }
   }
 
@@ -146,16 +154,13 @@ export async function getPage(
   return await notion.pages.retrieve({ page_id: pageId });
 }
 
-/**
- * Recursively fetches all block content from a page and returns it as
- * newline-separated plain text.
- */
+/** Returns the content of a page as Markdown-like text. */
 export async function getPageBlocks(
   notion: Client,
   pageId: string,
 ): Promise<string> {
-  const lines = await fetchBlocksRecursive(notion, pageId);
-  return lines.filter(Boolean).join("\n");
+  const lines = await renderChildren(notion, pageId, 0);
+  return lines.join("\n");
 }
 
 /**

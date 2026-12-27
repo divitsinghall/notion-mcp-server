@@ -9,6 +9,7 @@ import {
   queryDatabase,
   type NotionFilter,
 } from "./notion.js";
+import { rowToText } from "./properties.js";
 
 type McpResponse = { content: [{ type: "text"; text: string }] };
 
@@ -118,7 +119,8 @@ export function registerTools(server: McpServer, notion: Client): void {
       if (rows.length === 0) {
         return textResponse(addCursor("No rows found.", nextCursor));
       }
-      return textResponse(addCursor(JSON.stringify(rows, null, 2), nextCursor));
+      const text = rows.map(rowToText).join("\n\n");
+      return textResponse(addCursor(text, nextCursor));
     },
   );
 }

@@ -11,7 +11,7 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that ex
 | `search_notion` | Search pages and data sources by title | `query: string`, `limit?: number`, `cursor?: string` |
 | `get_page_content` | Read the content of a page as Markdown-like text | `page_id: string` |
 | `create_page` | Create a page under a parent page from basic Markdown | `parent_id: string`, `title: string`, `content: string` |
-| `query_database` | Query a Notion database with an optional filter | `database_id: string`, `filter?: object`, `limit?: number`, `cursor?: string` |
+| `query_database` | Query a database and return the ID, URL and property values of each row | `database_id: string`, `filter?: object`, `limit?: number`, `cursor?: string` |
 
 `get_page_content` renders headings, paragraphs, lists, to-dos, toggles, quotes, callouts, code blocks, dividers and tables. Nested blocks are indented, and links and bold text are kept. Child pages are listed with their IDs but not expanded. Other block types appear as `[Unsupported block: type]`.
 
@@ -26,6 +26,7 @@ src/
   notion.ts   — Notion client wrapper (all API calls live here)
   markdown.ts — Markdown to Notion blocks
   render.ts   — Notion blocks to text
+  properties.ts — Database rows to text
 ```
 
 ---

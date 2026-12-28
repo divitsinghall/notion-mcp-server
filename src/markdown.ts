@@ -22,9 +22,9 @@ interface Segment {
   url?: string;
 }
 
-// Matches [text](url), ![alt](url) or **. A URL may contain one pair of
+// Matches `code`, [text](url), ![alt](url) or **. A URL may contain one pair of
 // parentheses, as many Wikipedia links do.
-const INLINE = /!?\[([^[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|\*\*/g;
+const INLINE = /`[^`]+`|!?\[([^[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|\*\*/g;
 
 type TextBlockType =
   | "paragraph"
@@ -134,6 +134,12 @@ function parseInline(text: string): Segment[] {
       segments.push({ text: text.slice(position, match.index), bold: false });
     }
     position = match.index + match[0].length;
+
+    // Inline code is kept as typed, so ** and links inside it are not parsed.
+    if (match[0].startsWith("`")) {
+      segments.push({ text: match[0], bold: false });
+      continue;
+    }
 
     if (match[0] !== "**") {
       const [link, label, url] = match;

@@ -213,6 +213,30 @@ test.each([
     expected: [["wiki", "http://example.com/Foo_(bar)"]],
   },
   {
+    name: "bold text around inline code",
+    content: "**use `x` now**",
+    expected: [["use `x` now", "bold"]],
+  },
+  {
+    name: "text around inline code, but not the code",
+    content: "**a** `**b**` **c**",
+    expected: [
+      ["a", "bold"],
+      [" `**b**` ", ""],
+      ["c", "bold"],
+    ],
+  },
+  {
+    name: "bold and links after an unmatched backtick",
+    content: `a \` b **c** [docs](${URL_A})`,
+    expected: [
+      ["a ` b ", ""],
+      ["c", "bold"],
+      [" ", ""],
+      ["docs", URL_A],
+    ],
+  },
+  {
     name: "bold in a list item",
     content: "- **done** today",
     expected: [
@@ -226,6 +250,8 @@ test.each([
 
 test.each([
   "an unmatched ** marker",
+  "Use `**args` or `**kwargs` here",
+  "`[x](http://a.b)`",
   "2 ** 3 ** 4",
   "f(**args, **more)",
   "****",

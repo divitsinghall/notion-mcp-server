@@ -11,7 +11,6 @@ import type {
   DataSourceObjectResponse,
   PageObjectResponse,
   GetDatabaseResponse,
-  GetPageResponse,
   QueryDataSourceParameters,
   QueryDataSourceResponse,
   TableBlockObjectResponse,
@@ -170,16 +169,6 @@ export async function searchNotion(
     results: response.results.filter(isFullPageOrDataSource),
     nextCursor: response.next_cursor,
   };
-}
-
-/**
- * Fetches a page along with all its properties.
- */
-export async function getPage(
-  notion: Client,
-  pageId: string,
-): Promise<GetPageResponse> {
-  return await notion.pages.retrieve({ page_id: pageId });
 }
 
 /** Returns the content of a page as Markdown-like text. */

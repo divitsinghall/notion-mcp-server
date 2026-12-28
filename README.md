@@ -21,13 +21,14 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that ex
 
 ```
 src/
-  index.ts    — MCP server entry point (McpServer + StdioServerTransport)
-  tools.ts    — Tool definitions and Zod schemas, registered on the server
-  notion.ts   — Notion client wrapper (all API calls live here)
-  markdown.ts — Markdown to Notion blocks
-  render.ts   — Notion blocks to text
-  errors.ts   — Error messages for the model
-  properties.ts — Database rows to text
+  index.ts       Entry point: reads the key and starts the stdio server
+  tools.ts       Tool definitions and Zod schemas
+  notion.ts      Notion API calls
+  markdown.ts    Markdown to Notion blocks
+  render.ts      Notion blocks to text
+  properties.ts  Database rows to text
+  errors.ts      Error messages for the model
+test/            Tests with a fake Notion client, no key needed
 ```
 
 ---

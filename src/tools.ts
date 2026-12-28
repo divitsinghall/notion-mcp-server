@@ -48,7 +48,6 @@ function addCursor(text: string, nextCursor: string | null): string {
 export function registerTools(server: McpServer, notion: Client): void {
   server.registerTool(
     "search_notion",
-
     {
       description:
         "Search Notion by title. Use this first when you have a name but no ID. Each result is labelled [page] or [data source]: read a page with get_page_content, and query a data source with query_database. It does not search the text inside pages.",
@@ -83,7 +82,6 @@ export function registerTools(server: McpServer, notion: Client): void {
 
   server.registerTool(
     "get_page_content",
-
     {
       description:
         "Read the content of one Notion page as Markdown-like text. Use this when you have a page ID and need what the page says. Child pages and databases are listed with their IDs, not expanded. It does not return the page's properties.",
@@ -100,7 +98,6 @@ export function registerTools(server: McpServer, notion: Client): void {
 
   server.registerTool(
     "create_page",
-
     {
       description:
         "Create a Notion page under an existing page. Use this only when the user asks for a new page. It cannot edit an existing page or add a row to a database. If the parent is unclear, find it with search_notion or ask the user.",
@@ -124,7 +121,6 @@ export function registerTools(server: McpServer, notion: Client): void {
 
   server.registerTool(
     "query_database",
-
     {
       description:
         "List the rows of a Notion database with their property values. Use this for questions about a database, such as which tasks are done. Pass a filter to narrow the rows. If you do not know the property names, call it once with a small limit to see them.",

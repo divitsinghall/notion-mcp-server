@@ -153,4 +153,7 @@ test("reports an incomplete page when a later batch fails", async () => {
   expect(result.text).toContain(PAGE_ID);
   expect(result.text).toContain("incomplete");
   expect(result.text).toContain("100 of 150 blocks");
+  expect(result.text).toContain("Unexpected error.");
+  // Retry advice here would lead to a duplicate page.
+  expect(result.text).not.toContain("Try again");
 });

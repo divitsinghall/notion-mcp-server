@@ -16,7 +16,6 @@ import type {
   QueryDataSourceResponse,
   TableBlockObjectResponse,
 } from "@notionhq/client";
-import { describeError } from "./errors.js";
 import {
   blockToText,
   indent,
@@ -224,8 +223,12 @@ export async function createPage(
         children: batch,
       });
     } catch (error) {
+      let reason = "unknown";
+      if (error instanceof Error) {
+        reason = error.message;
+      }
       throw new Error(
-        `Page ${page.id} was created but is incomplete: ${written} of ${blocks.length} blocks were confirmed. Do not create it again. Tell the user the rest is missing. Reason: ${describeError(error)}`,
+        `Page ${page.id} was created but is incomplete: ${written} of ${blocks.length} blocks were confirmed. Do not create it again. Tell the user the rest is missing. Reason: ${reason}`,
       );
     }
     written += batch.length;

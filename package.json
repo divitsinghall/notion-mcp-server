@@ -22,6 +22,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@types/node": "^25.5.2",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",

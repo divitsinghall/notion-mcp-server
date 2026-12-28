@@ -53,12 +53,11 @@ function toMessage(step: Step, index: number): Anthropic.Message {
   return message([block], "tool_use");
 }
 
-/** A fake model that plays the steps in order. It repeats a single step. */
+/** A fake model that plays the steps in order, then repeats the last one. */
 export function scriptedModel(steps: Step[]): SendMessage {
-  let index = 0;
-  return async () => {
-    const step = steps[Math.min(index, steps.length - 1)];
-    index += 1;
-    return toMessage(step, index);
+  return async ({ messages }) => {
+    // Each turn adds two messages, so every new task run starts at step 0.
+    const turn = (messages.length - 1) / 2;
+    return toMessage(steps[Math.min(turn, steps.length - 1)], turn);
   };
 }

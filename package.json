@@ -5,22 +5,32 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "dev": "tsx src/index.ts",
-    "start": "node dist/index.js"
+    "dev": "tsx --env-file-if-exists=.env src/index.ts",
+    "start": "node --env-file-if-exists=.env dist/index.js",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "author": "Divit Singhal",
+  "license": "MIT",
+  "description": "MCP server that lets an AI client search, read, create and query Notion pages over stdio",
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.84.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@notionhq/client": "^5.17.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^25.5.2",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "tsx": "^4.21.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.9.0"
   }
 }

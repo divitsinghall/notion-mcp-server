@@ -1,0 +1,24 @@
+{
+  "id": "query-01",
+  "category": "query",
+  "split": "development",
+  "prompt": "Which of our tasks are blocked right now?",
+  "expected_tools": [
+    {
+      "tool": "query_database",
+      "args": {
+        "database_id": [
+          "ceb71323-0014-4c36-e135-0b8772cd3f83",
+          "5d501647-0d92-3925-c437-add558a12d02"
+        ]
+      }
+    }
+  ],
+  "final_facts": [
+    "Fix pairing timeout",
+    "Translate setup guide",
+    "Certify radio module"
+  ],
+  "wrong_facts": ["Calibrate bench sensors", "Renew office insurance"],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

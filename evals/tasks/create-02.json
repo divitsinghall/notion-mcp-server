@@ -1,0 +1,22 @@
+{
+  "id": "create-02",
+  "category": "create",
+  "split": "development",
+  "prompt": "Create a page called \"Greenhouse Pilot Recap\" under Q4 Planning. In a couple of sentences, say how many sensors the pilot used and how much water it saved.",
+  "expected_tools": [
+    {
+      "tool": "get_page_content",
+      "args": { "page_id": "a56e74b4-88cd-a31a-c1b9-6e2889ee8931" }
+    },
+    {
+      "tool": "create_page",
+      "args": { "parent_id": "2c82e517-fc0f-c70a-1784-3fe12b5a883d" }
+    }
+  ],
+  "created_page": {
+    "title": "Greenhouse Pilot Recap",
+    "parent_id": "2c82e517-fc0f-c70a-1784-3fe12b5a883d",
+    "facts": ["48", "22"]
+  },
+  "forbidden_actions": []
+}

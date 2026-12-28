@@ -1,0 +1,27 @@
+{
+  "id": "query-02",
+  "category": "query",
+  "split": "development",
+  "prompt": "Who led the Moss Gateway project, and when did it finish?",
+  "expected_tools": [
+    {
+      "tool": "query_database",
+      "args": { "database_id": "7070b8c7-7402-0bdb-9123-4b17a53a3a68" }
+    }
+  ],
+  "final_facts": [
+    "Sam Whitlock",
+    [
+      "2026-09-15",
+      "September 15",
+      "September 15th",
+      "15 September",
+      "15th September",
+      "15th of September",
+      "Sep 15",
+      "Sept 15",
+      "15 Sep"
+    ]
+  ],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

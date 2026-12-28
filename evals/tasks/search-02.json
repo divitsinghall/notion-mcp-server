@@ -1,0 +1,9 @@
+{
+  "id": "search-02",
+  "category": "search",
+  "split": "development",
+  "prompt": "Which pages do we have about the greenhouse pilot?",
+  "expected_tools": [{ "tool": "search_notion" }],
+  "final_facts": ["Greenhouse Pilot Proposal", "Greenhouse Pilot Summary"],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

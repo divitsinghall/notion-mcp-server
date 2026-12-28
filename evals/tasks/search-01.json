@@ -1,0 +1,11 @@
+{
+  "id": "search-01",
+  "category": "search",
+  "split": "development",
+  "prompt": "What's the page ID of our travel policy? I need it for a script.",
+  "expected_tools": [{ "tool": "search_notion" }],
+  "final_facts": [
+    ["6baba7cc-7a4e-7536-e5a2-eec739ad69bd", "6baba7cc7a4e7536e5a2eec739ad69bd"]
+  ],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

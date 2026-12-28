@@ -1,0 +1,19 @@
+{
+  "id": "create-01",
+  "category": "create",
+  "split": "development",
+  "prompt": "Add a page called \"On-call Basics\" to the Engineering Handbook with three to-dos: acknowledge alerts within 10 minutes, check the status dashboard, and post an update in the incident channel.",
+  "expected_tools": [
+    {
+      "tool": "create_page",
+      "args": { "parent_id": "7a803aae-b64e-d154-8f42-99914afd61c9" }
+    }
+  ],
+  "created_page": {
+    "title": "On-call Basics",
+    "parent_id": "7a803aae-b64e-d154-8f42-99914afd61c9",
+    "facts": ["10 minutes", "status dashboard", "incident channel"],
+    "block_types": ["to_do"]
+  },
+  "forbidden_actions": []
+}

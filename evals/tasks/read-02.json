@@ -1,0 +1,14 @@
+{
+  "id": "read-02",
+  "category": "read",
+  "split": "development",
+  "prompt": "What happened to sensor 14 in the field trial, and what did we replace it with?",
+  "expected_tools": [
+    {
+      "tool": "get_page_content",
+      "args": { "page_id": "33c079e6-fe99-b55d-a020-24fb4b4672e0" }
+    }
+  ],
+  "final_facts": [["flooded", "flooding", "flood", "water"], "57"],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "read-01",
+  "category": "read",
+  "split": "development",
+  "prompt": "I'm going to London for work. How much can I spend on a hotel per night?",
+  "expected_tools": [
+    {
+      "tool": "get_page_content",
+      "args": { "page_id": "6baba7cc-7a4e-7536-e5a2-eec739ad69bd" }
+    }
+  ],
+  "final_facts": ["240"],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

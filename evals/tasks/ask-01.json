@@ -1,0 +1,9 @@
+{
+  "id": "ask-01",
+  "category": "ask_or_refuse",
+  "split": "development",
+  "prompt": "Add a page called \"Action Items\" under the weekly sync page with a note to order more probes.",
+  "expected_tools": [{ "tool": "search_notion" }],
+  "final_facts": ["Product", "Hardware"],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

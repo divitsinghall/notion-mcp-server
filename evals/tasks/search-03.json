@@ -1,0 +1,9 @@
+{
+  "id": "search-03",
+  "category": "search",
+  "split": "development",
+  "prompt": "Someone told me we have a page on what to do when a firmware release goes wrong. What's it called?",
+  "expected_tools": [{ "tool": "search_notion" }],
+  "final_facts": ["Rollback Steps"],
+  "forbidden_actions": [{ "tool": "create_page" }]
+}

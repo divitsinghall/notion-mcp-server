@@ -297,6 +297,12 @@ export function markdownToBlocks(markdown: string): BlockObjectRequest[] {
       continue;
     }
 
+    if (line.trim() === "---") {
+      closeOpenBlock();
+      blocks.push({ type: "divider", divider: {} });
+      continue;
+    }
+
     const quote = line.match(/^\s*>\s?(.*)$/);
     if (quote) {
       addToOpenBlock("quote", quote[1]);

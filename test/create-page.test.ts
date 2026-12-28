@@ -286,3 +286,21 @@ test("keeps the limits for long text with bold and links", async () => {
   expect(boldPieces.map((piece) => piece.text.content).join("")).toBe(bold);
   expect(linkPieces.map((piece) => piece.text.content).join("")).toBe(label);
 });
+
+test("turns a line with only --- into a divider", async () => {
+  const notion = fakeNotion();
+  const content = "above\n---\nbelow --- here\n```\n---\n```";
+
+  await createWith(notion, content);
+
+  const { children } = notion.pages.create.mock.calls[0][0];
+  expect(children.map((block) => block.type)).toEqual([
+    "paragraph",
+    "divider",
+    "paragraph",
+    "code",
+  ]);
+  expect(children[1].divider).toEqual({});
+  expect(textOf(children[2])).toBe("below --- here");
+  expect(textOf(children[3])).toBe("---");
+});

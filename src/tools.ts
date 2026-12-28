@@ -107,7 +107,7 @@ export function registerTools(server: McpServer, notion: Client): void {
         content: z
           .string()
           .describe(
-            "Page content in basic Markdown: headings, bullets, numbered lists, to-dos, quotes, code blocks and paragraphs, with **bold** and [text](url) links. Links must start with http or https. Nested lists are flattened. Tables and other inline styles are kept as typed.",
+            "Page content in basic Markdown: headings, bullets, numbered lists, to-dos, quotes, code blocks, --- dividers and paragraphs, with **bold** and [text](url) links. Links must start with http or https. Nested lists are flattened. Tables and other inline styles are kept as typed.",
           ),
       },
     },

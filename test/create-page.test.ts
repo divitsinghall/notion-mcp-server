@@ -304,3 +304,15 @@ test("turns a line with only --- into a divider", async () => {
   expect(textOf(children[2])).toBe("below --- here");
   expect(textOf(children[3])).toBe("---");
 });
+
+test.each(["c#", "C#", "csharp"])(
+  "keeps the language of a %s code block",
+  async (language) => {
+    const notion = fakeNotion();
+
+    await createWith(notion, "```" + language + "\nvar x = 1;\n```");
+
+    const { children } = notion.pages.create.mock.calls[0][0];
+    expect(contentOf(children[0]).language).toBe("c#");
+  },
+);

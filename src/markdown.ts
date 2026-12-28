@@ -43,6 +43,7 @@ const LANGUAGES = new Map<string, Language>([
   ["c", "c"],
   ["c++", "c++"],
   ["cpp", "c++"],
+  ["c#", "c#"],
   ["cs", "c#"],
   ["csharp", "c#"],
   ["css", "css"],

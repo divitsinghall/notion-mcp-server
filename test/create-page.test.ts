@@ -9,8 +9,13 @@ interface Block {
   [key: string]: unknown;
 }
 
+interface RichText {
+  text: { content: string; link?: { url: string } };
+  annotations?: { bold: boolean };
+}
+
 interface BlockContent {
-  rich_text: { text: { content: string } }[];
+  rich_text: RichText[];
   checked?: boolean;
   language?: string;
 }
@@ -41,6 +46,23 @@ function textOf(block: Block): string {
   return contentOf(block)
     .rich_text.map((item) => item.text.content)
     .join("");
+}
+
+/** Creates a page from one block of text and returns [text, style] pairs. */
+async function formatted(content: string) {
+  const notion = fakeNotion();
+  await createWith(notion, content);
+  const { children } = notion.pages.create.mock.calls[0][0];
+  return contentOf(children[0]).rich_text.map((item) => {
+    const styles = [];
+    if (item.annotations?.bold) {
+      styles.push("bold");
+    }
+    if (item.text.link) {
+      styles.push(item.text.link.url);
+    }
+    return [item.text.content, styles.join(" ")];
+  });
 }
 
 test("converts basic Markdown to blocks", async () => {
@@ -156,4 +178,111 @@ test("reports an incomplete page when a later batch fails", async () => {
   expect(result.text).toContain("Unexpected error.");
   // Retry advice here would lead to a duplicate page.
   expect(result.text).not.toContain("Try again");
+});
+
+const URL_A = "https://example.com/a";
+
+test.each([
+  {
+    name: "bold and links",
+    content: `See **this** and [docs](${URL_A}) now`,
+    expected: [
+      ["See ", ""],
+      ["this", "bold"],
+      [" and ", ""],
+      ["docs", URL_A],
+      [" now", ""],
+    ],
+  },
+  {
+    name: "a bold link as the reader prints it",
+    content: `[**docs**](${URL_A})`,
+    expected: [["docs", `bold ${URL_A}`]],
+  },
+  {
+    name: "a link inside bold text",
+    content: `**see [docs](${URL_A})**`,
+    expected: [
+      ["see ", "bold"],
+      ["docs", `bold ${URL_A}`],
+    ],
+  },
+  {
+    name: "a URL with parentheses",
+    content: "[wiki](http://example.com/Foo_(bar))",
+    expected: [["wiki", "http://example.com/Foo_(bar)"]],
+  },
+  {
+    name: "bold in a list item",
+    content: "- **done** today",
+    expected: [
+      ["done", "bold"],
+      [" today", ""],
+    ],
+  },
+])("formats $name", async ({ content, expected }) => {
+  expect(await formatted(content)).toEqual(expected);
+});
+
+test.each([
+  "an unmatched ** marker",
+  "2 ** 3 ** 4",
+  "f(**args, **more)",
+  "****",
+  "[file](ftp://example.com/a)",
+  "[mail](mailto:a@example.com)",
+  "[**page**](/some-page)",
+  "[bad](https://)",
+  `![image](${URL_A})`,
+])("leaves this as typed: %s", async (content) => {
+  expect(await formatted(content)).toEqual([[content, ""]]);
+});
+
+test("leaves a link with a URL over 2000 characters as typed", async () => {
+  const content = `[long](https://example.com/${"a".repeat(2000)})`;
+  const pieces = await formatted(content);
+  expect(pieces.map(([text]) => text).join("")).toBe(content);
+  expect(pieces.every(([, style]) => style === "")).toBe(true);
+});
+
+test("keeps bold text when only one of three markers is unmatched", async () => {
+  expect(await formatted("**a** and **b")).toEqual([
+    ["a", "bold"],
+    [" and **b", ""],
+  ]);
+});
+
+test("does not format text inside code blocks", async () => {
+  const code = `**not bold** [not a link](${URL_A})`;
+  expect(await formatted("```\n" + code + "\n```")).toEqual([[code, ""]]);
+});
+
+test("keeps the limits for long text with bold and links", async () => {
+  const notion = fakeNotion();
+  // The URL is repeated on every piece, so it counts towards the 500KB too.
+  const url = "https://example.com/" + "\u4e2d".repeat(1900);
+  const label = "\u4e2d".repeat(200_000);
+  const bold = "b".repeat(4500);
+
+  await createWith(notion, `**${bold}** [${label}](${url})`);
+
+  const requests = [
+    notion.pages.create.mock.calls[0][0],
+    ...notion.blocks.children.append.mock.calls.map((call) => call[0]),
+  ];
+  for (const request of requests) {
+    expect(Buffer.byteLength(JSON.stringify(request))).toBeLessThan(500_000);
+  }
+  const blocks = requests.flatMap((request) => request.children);
+  for (const block of blocks) {
+    expect(contentOf(block).rich_text.length).toBeLessThanOrEqual(50);
+  }
+  const pieces = blocks.flatMap((block) => contentOf(block).rich_text);
+  for (const piece of pieces) {
+    expect(piece.text.content.length).toBeLessThanOrEqual(2000);
+  }
+  const boldPieces = pieces.filter((piece) => piece.annotations?.bold);
+  const linkPieces = pieces.filter((piece) => piece.text.link?.url === url);
+  expect(boldPieces.map((piece) => piece.text.content).join("")).toBe(bold);
+  expect(linkPieces.map((piece) => piece.text.content).join("")).toBe(label);
 });

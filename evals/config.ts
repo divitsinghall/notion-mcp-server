@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 /** Used unless EVAL_MODEL is set. */
 export const DEFAULT_MODEL = "claude-haiku-5-5";
 
+export const DEFAULT_RUNS = 3;
+
 export const MAX_TURNS = 8;
 
 // Thinking counts towards this limit, so it is higher than the answers need.

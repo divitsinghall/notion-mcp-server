@@ -5,3 +5,6 @@ dist/
 
 # Local record of eval spending
 evals/ledger.jsonl
+
+# Failures of held-back tasks must stay unseen
+evals/held-back-transcripts/

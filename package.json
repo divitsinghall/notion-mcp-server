@@ -10,7 +10,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "evals": "tsx --env-file-if-exists=.env evals/run.ts"
   },
   "keywords": [],
   "author": "Divit Singhal",
